@@ -1,0 +1,19 @@
+version: "1.0"
+
+build:
+  commands:
+    - mkdir -p dist
+    - echo "robots-ci-test-repo build artifact" > dist/hello.txt
+
+test:
+  commands:
+    - test -f dist/hello.txt
+
+artifacts:
+  - dist/hello.txt
+
+env:
+  EXAMPLE: example-value
+
+secrets:
+  EXAMPLE_TOKEN: github_token
