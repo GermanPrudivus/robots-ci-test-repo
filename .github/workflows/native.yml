@@ -1,0 +1,27 @@
+name: Native and service
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  native-and-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test C++
+        run: |
+          mkdir -p dist
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror native/main.cpp -o dist/cpp-demo
+          ./dist/cpp-demo --self-test
+      - name: Test and build Go
+        run: |
+          (cd go-service && go test ./...)
+          (cd go-service && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o ../dist/robotd .)
+      - name: Build Docker image
+        run: docker build -t robotsci-demo:ci .

@@ -2,18 +2,39 @@ version: "1.0"
 
 build:
   commands:
-    - mkdir -p dist
-    - echo "robots-ci-test-repo build artifact" > dist/hello.txt
+    - mkdir -p dist/reports dist/checksums
+    - cargo build --release --locked
+    - cp target/release/robotsci-rust-demo dist/rust-demo
+    - g++ -std=c++17 -O2 -Wall -Wextra -Werror native/main.cpp -o dist/cpp-demo
+    - (cd go-service && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/robotd .)
+    - printf "greeting=%s\napp_env=%s\n" "${GREETING:-missing}" "${APP_ENV:-missing}" > dist/reports/build.txt
+    - if [ -z "${EXAMPLE_TOKEN:-}" ]; then echo "EXAMPLE_TOKEN is required" >&2; exit 1; fi
+    - echo "secret: present" > dist/reports/secret.txt
+    - (cd dist && sha256sum rust-demo cpp-demo robotd > checksums/SHA256SUMS)
+    - docker build -t robotsci-demo:latest .
 
 test:
   commands:
-    - test -f dist/hello.txt
+    - cargo test --locked
+    - ./dist/rust-demo
+    - ./dist/cpp-demo --self-test
+    - (cd go-service && go test ./...)
+    - grep -q "greeting=hello-from-robotsci" dist/reports/build.txt
+    - grep -q "app_env=ci" dist/reports/build.txt
+    - grep -q "secret: present" dist/reports/secret.txt
+    - test -s dist/checksums/SHA256SUMS
+    - test -f dist/rust-demo -a -f dist/cpp-demo -a -f dist/robotd
 
 artifacts:
-  - dist/hello.txt
+  - dist/rust-demo
+  - dist/cpp-demo
+  - dist/robotd
+  - dist/reports/*.txt
+  - dist/checksums/**
 
 env:
-  EXAMPLE: example-value
+  GREETING: hello-from-robotsci
+  APP_ENV: ci
 
 secrets:
   EXAMPLE_TOKEN: github_token
