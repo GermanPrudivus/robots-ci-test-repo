@@ -9,7 +9,7 @@ build:
     - (cd go-service && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/robotd .)
     - printf "greeting=%s\napp_env=%s\n" "${GREETING:-missing}" "${APP_ENV:-missing}" > dist/reports/build.txt
     - if [ -z "${EXAMPLE_TOKEN:-}" ]; then echo "EXAMPLE_TOKEN is required" >&2; exit 1; fi
-    - echo "secret: present" > dist/reports/secret.txt
+    - 'echo "secret: present" > dist/reports/secret.txt'
     - (cd dist && sha256sum rust-demo cpp-demo robotd > checksums/SHA256SUMS)
     - docker build -t robotsci-demo:latest .
 
@@ -21,7 +21,7 @@ test:
     - (cd go-service && go test ./...)
     - grep -q "greeting=hello-from-robotsci" dist/reports/build.txt
     - grep -q "app_env=ci" dist/reports/build.txt
-    - grep -q "secret: present" dist/reports/secret.txt
+    - 'grep -q "secret: present" dist/reports/secret.txt'
     - test -s dist/checksums/SHA256SUMS
     - test -f dist/rust-demo -a -f dist/cpp-demo -a -f dist/robotd
 
