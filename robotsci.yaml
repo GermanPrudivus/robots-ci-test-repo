@@ -38,3 +38,7 @@ env:
 
 secrets:
   EXAMPLE_TOKEN: github_token
+
+release:
+  type: docker
+  image: robotsci-demo
