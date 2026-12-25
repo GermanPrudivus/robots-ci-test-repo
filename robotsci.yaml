@@ -11,7 +11,43 @@ build:
     - if [ -z "${EXAMPLE_TOKEN:-}" ]; then echo "EXAMPLE_TOKEN is required" >&2; exit 1; fi
     - 'echo "secret: present" > dist/reports/secret.txt'
     - (cd dist && sha256sum rust-demo cpp-demo robotd > checksums/SHA256SUMS)
-    - docker build -t robotsci-demo:latest .
+    - |
+      python3 - <<'PY'
+      import gzip
+      import io
+      import tarfile
+
+      def gz_tar(path, arcname):
+          raw = io.BytesIO()
+          with tarfile.open(fileobj=raw, mode="w", format=tarfile.GNU_FORMAT) as archive:
+              archive.add(path, arcname=arcname, recursive=False)
+          out = io.BytesIO()
+          with gzip.GzipFile(fileobj=out, mode="wb", mtime=0) as stream:
+              stream.write(raw.getvalue())
+          return out.getvalue()
+
+      control = (
+          b"Package: robotsci-demo\n"
+          b"Version: 1.0.0\n"
+          b"Architecture: arm64\n"
+          b"Maintainer: RobotsCI <ci@robotsci.local>\n"
+          b"Description: RobotsCI demo package\n"
+      )
+      with open("dist/DEBIAN-control", "wb") as handle:
+          handle.write(control)
+      control_gz = gz_tar("dist/DEBIAN-control", "./control")
+      data_gz = gz_tar("dist/robotd", "./usr/bin/robotd")
+
+      def member(name, data):
+          header = f"{name:<16}{'0':<12}{'0':<6}{'0':<6}{'100644':<8}{len(data):<10}`\n".encode()
+          return header + data + (b"\n" if len(data) % 2 else b"")
+
+      with open("dist/robotsci-demo.deb", "wb") as archive:
+          archive.write(b"!<arch>\n")
+          archive.write(member("debian-binary", b"2.0\n"))
+          archive.write(member("control.tar.gz", control_gz))
+          archive.write(member("data.tar.gz", data_gz))
+      PY
 
 test:
   commands:
@@ -24,6 +60,7 @@ test:
     - 'grep -q "secret: present" dist/reports/secret.txt'
     - test -s dist/checksums/SHA256SUMS
     - test -f dist/rust-demo -a -f dist/cpp-demo -a -f dist/robotd
+    - test -s dist/robotsci-demo.deb
 
 artifacts:
   - dist/rust-demo
@@ -40,5 +77,5 @@ secrets:
   EXAMPLE_TOKEN: github_token
 
 release:
-  type: docker
-  image: robotsci-demo
+  type: deb
+  path: dist/robotsci-demo.deb
